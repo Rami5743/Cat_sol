@@ -191,6 +191,13 @@
     selected = null;
     checkWin();
     render();
+    if (dest.kind === 'found' && !state.found[dest.index]) celebrate(dest.index);
+  }
+
+  /* קטגוריה שהושלמה יורדת מהלוח, והמקום שהתפנה מאיר לרגע */
+  function celebrate(i) {
+    var slot = document.querySelector('[data-kind="found"][data-index="' + i + '"]');
+    if (slot) slot.classList.add('just-done');
   }
 
   /* לחיצה על החפיסה חושפת קלף אל ערמת הגלויים, ומכסה את הקלף שהיה שם.
@@ -651,28 +658,33 @@
 
   var fitCache = {};
 
+  /* ההקטנה נמסרת כמשתנה --fit, וגודל האות שבגיליון מוכפל בו.
+     כך היא יחסית לגודל האות של הקלף עצמו, ולא לגודל האות של הדף. */
+  function setFit(el, scale) {
+    if (scale < 1) el.style.setProperty('--fit', scale.toFixed(2));
+    else el.style.removeProperty('--fit');
+  }
+
   function fitCardText() {
     var spans = board.querySelectorAll('.card-text, .slot-name');
     for (var i = 0; i < spans.length; i++) {
       var el = spans[i];
-      var room = el.classList.contains('slot-name') ? el.clientWidth : el.parentNode.clientWidth;
-      var key = el.textContent + '|' + Math.round(room);
+      setFit(el, 1);
+      var room = el.clientWidth;
+      /* גודל האות הבסיסי שונה בין קלף עליון לקלף מכוסה, ולכן הוא חלק מהמפתח */
+      var key = el.textContent + '|' + Math.round(room) + '|' + getComputedStyle(el).fontSize;
       var known = fitCache[key];
-      if (known != null) {
-        el.style.fontSize = known < 1 ? (known * 100) + '%' : '';
-        continue;
-      }
-      el.style.fontSize = '';
-      /* שם של קטגוריה אינו עובר שתי שורות, כדי שלא ייצא מן הרצועה הגלויה */
-      var lines = el.closest && el.closest('.card--cat') ? 2 : 0;
+      if (known != null) { setFit(el, known); continue; }
+      /* מילה על קלף אינה עוברת שתי שורות, כדי שלא תצא מן הפס הגלוי */
+      var lines = el.classList.contains('card-text') ? 2 : 0;
       var scale = 1;
       while (scale > 0.56 &&
              (el.scrollWidth > room + 0.5 ||
-              (lines && el.scrollHeight > lines * parseFloat(getComputedStyle(el).lineHeight) + 0.5))) {
+              /* הניקוד יורד מעט מתחת לשורה, ולכן יש מרווח קטן */
+              (lines && el.scrollHeight > (lines + 0.2) * parseFloat(getComputedStyle(el).lineHeight)))) {
         scale -= 0.05;
-        el.style.fontSize = (scale * 100) + '%';
+        setFit(el, scale);
       }
-      if (scale >= 1) el.style.fontSize = '';
       fitCache[key] = scale;
     }
   }
@@ -719,8 +731,30 @@
     return false;
   }
 
+  /* היעד שמתחת לקלף הנגרר מסומן, כדי שיהיה ברור לאן הוא יונח.
+     מסמנים רק את היעד שמתחת לאצבע ולא את כל היעדים החוקיים, כי אלה היו מסגירים
+     לאיזו קטגוריה שייכת המילה. */
+  var overEl = null;
+
+  function markOver(x, y, from) {
+    var under = document.elementFromPoint(x, y);
+    var el = under && under.closest ? under.closest('[data-kind]') : null;
+    if (el && (el.dataset.kind === 'stock' ||
+        (from && el.dataset.kind === from.kind && parseInt(el.dataset.index, 10) === from.index))) el = null;
+    if (el === overEl) return;
+    if (overEl) overEl.classList.remove('is-over');
+    overEl = el;
+    if (overEl) overEl.classList.add('is-over');
+  }
+
+  function clearOver() {
+    if (overEl) overEl.classList.remove('is-over');
+    overEl = null;
+  }
+
   /* מנקה גרירה פעילה בלי לבצע מהלך */
   function dropGrip() {
+    clearOver();
     stopEdgeScroll();
     if (grip && grip.ghost) {
       grip.ghost.remove();
@@ -761,6 +795,8 @@
       var last = run[run.length - 1].getBoundingClientRect();
       var g = document.createElement('div');
       g.className = 'drag-ghost';
+      /* מחוץ לאזורי הלוח, ולכן רוחב הקלף נמסר לו במפורש */
+      g.style.setProperty('--cw', r.width + 'px');
       g.style.width = r.width + 'px';
       g.style.height = (last.bottom - r.top) + 'px';
       g.style.left = r.left + 'px';
@@ -776,11 +812,13 @@
       grip.run = run;
     }
     grip.ghost.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    markOver(ev.clientX, ev.clientY, grip.host);
     edgeScroll(ev.clientY);
   });
 
   function endGrip(ev) {
     if (!grip || ev.pointerId !== grip.id) return;
+    clearOver();
     stopEdgeScroll();
     var g = grip;
     grip = null;
