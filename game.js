@@ -394,14 +394,24 @@
     showBubble(node, word, meaning);
   }
 
+  function dropHintDrag() {
+    stopEdgeScroll();
+    if (hintDrag && hintDrag.ghost) { hintDrag.ghost.remove(); hintBtn.classList.remove('is-lifted'); }
+    hintDrag = null;
+  }
+
   hintBtn.addEventListener('pointerdown', function (ev) {
     if (!state || state.won) return;
-    hintDrag = { x0: ev.clientX, y0: ev.clientY, moved: false, ghost: null };
+    if (hintDrag) {
+      if (!ev.isPrimary) return;
+      dropHintDrag();
+    }
+    hintDrag = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, moved: false, ghost: null };
     try { hintBtn.setPointerCapture(ev.pointerId); } catch (e) { /* לא קריטי */ }
   });
 
   document.addEventListener('pointermove', function (ev) {
-    if (!hintDrag) return;
+    if (!hintDrag || ev.pointerId !== hintDrag.id) return;
     var dx = ev.clientX - hintDrag.x0, dy = ev.clientY - hintDrag.y0;
     if (!hintDrag.moved) {
       if (Math.abs(dx) + Math.abs(dy) < 6) return;
@@ -421,8 +431,12 @@
     edgeScroll(ev.clientY);
   });
 
+  document.addEventListener('pointercancel', function (ev) {
+    if (hintDrag && ev.pointerId === hintDrag.id) dropHintDrag();
+  });
+
   document.addEventListener('pointerup', function (ev) {
-    if (!hintDrag) return;
+    if (!hintDrag || ev.pointerId !== hintDrag.id) return;
     stopEdgeScroll();
     var d = hintDrag;
     hintDrag = null;
@@ -705,11 +719,27 @@
     return false;
   }
 
+  /* מנקה גרירה פעילה בלי לבצע מהלך */
+  function dropGrip() {
+    stopEdgeScroll();
+    if (grip && grip.ghost) {
+      grip.ghost.remove();
+      grip.run.forEach(function (el) { el.classList.remove('is-lifted'); });
+    }
+    grip = null;
+  }
+
   board.addEventListener('pointerdown', function (ev) {
     if (!state || state.won || (ev.button && ev.button !== 0)) return;
     if (ev.target.closest('button') || ev.target.closest('.rules')) return;
+    if (grip) {
+      /* אצבע נוספת בזמן גרירה — מתעלמים ממנה */
+      if (!ev.isPrimary) return;
+      /* מצביע ראשי חדש פירושו שהקודם כבר הסתיים — מנקים שאריות */
+      dropGrip();
+    }
     var host = hostOf(ev.target);
-    grip = { host: host, x0: ev.clientX, y0: ev.clientY, moved: false, ghost: null, el: null, idx: null };
+    grip = { id: ev.pointerId, host: host, x0: ev.clientX, y0: ev.clientY, moved: false, ghost: null, el: null, idx: null };
     if (!host) return;
     var node = ev.target.closest('.card[data-drag]');
     if (node) {
@@ -720,7 +750,7 @@
   });
 
   document.addEventListener('pointermove', function (ev) {
-    if (!grip || !grip.el) return;
+    if (!grip || !grip.el || ev.pointerId !== grip.id) return;
     var dx = ev.clientX - grip.x0, dy = ev.clientY - grip.y0;
     if (!grip.moved) {
       if (Math.abs(dx) + Math.abs(dy) < 6) return;
@@ -750,8 +780,8 @@
   });
 
   function endGrip(ev) {
+    if (!grip || ev.pointerId !== grip.id) return;
     stopEdgeScroll();
-    if (!grip) return;
     var g = grip;
     grip = null;
     if (g.ghost) {
@@ -775,13 +805,8 @@
   }
 
   document.addEventListener('pointerup', endGrip);
-  document.addEventListener('pointercancel', function () {
-    stopEdgeScroll();
-    if (grip && grip.ghost) {
-      grip.ghost.remove();
-      grip.run.forEach(function (el) { el.classList.remove('is-lifted'); });
-    }
-    grip = null;
+  document.addEventListener('pointercancel', function (ev) {
+    if (grip && ev.pointerId === grip.id) dropGrip();
   });
 
   document.addEventListener('keydown', function (ev) {
