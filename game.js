@@ -651,28 +651,33 @@
 
   var fitCache = {};
 
+  /* ההקטנה נמסרת כמשתנה --fit, וגודל האות שבגיליון מוכפל בו.
+     כך היא יחסית לגודל האות של הקלף עצמו, ולא לגודל האות של הדף. */
+  function setFit(el, scale) {
+    if (scale < 1) el.style.setProperty('--fit', scale.toFixed(2));
+    else el.style.removeProperty('--fit');
+  }
+
   function fitCardText() {
     var spans = board.querySelectorAll('.card-text, .slot-name');
     for (var i = 0; i < spans.length; i++) {
       var el = spans[i];
+      setFit(el, 1);
       var room = el.classList.contains('slot-name') ? el.clientWidth : el.parentNode.clientWidth;
-      var key = el.textContent + '|' + Math.round(room);
+      /* גודל האות הבסיסי שונה בין סוגי קלפים, ולכן הוא חלק מהמפתח */
+      var key = el.textContent + '|' + Math.round(room) + '|' + getComputedStyle(el).fontSize;
       var known = fitCache[key];
-      if (known != null) {
-        el.style.fontSize = known < 1 ? (known * 100) + '%' : '';
-        continue;
-      }
-      el.style.fontSize = '';
-      /* שם של קטגוריה אינו עובר שתי שורות, כדי שלא ייצא מן הרצועה הגלויה */
-      var lines = el.closest && el.closest('.card--cat') ? 2 : 0;
+      if (known != null) { setFit(el, known); continue; }
+      /* מילה על קלף אינה עוברת שתי שורות, כדי שלא תצא מן הרצועה הגלויה */
+      var lines = el.classList.contains('card-text') ? 2 : 0;
       var scale = 1;
       while (scale > 0.56 &&
              (el.scrollWidth > room + 0.5 ||
-              (lines && el.scrollHeight > lines * parseFloat(getComputedStyle(el).lineHeight) + 0.5))) {
+              /* הניקוד יורד מעט מתחת לשורה, ולכן יש מרווח קטן */
+              (lines && el.scrollHeight > (lines + 0.2) * parseFloat(getComputedStyle(el).lineHeight)))) {
         scale -= 0.05;
-        el.style.fontSize = (scale * 100) + '%';
+        setFit(el, scale);
       }
-      if (scale >= 1) el.style.fontSize = '';
       fitCache[key] = scale;
     }
   }
