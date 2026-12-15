@@ -408,6 +408,7 @@ h1 {
 }
 
 .slot {
+  position: relative;
   width: var(--cw);
   display: flex;
   flex-direction: column;
@@ -455,6 +456,36 @@ h1 {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   direction: ltr;
+}
+
+/* אפשרות: מוני החפיסה והגלויים כתג על פינת הקלף, במקום שורה מעליו */
+.count-badges #stock .slot-head,
+.count-badges #waste .slot-head {
+  position: absolute;
+  z-index: 6;
+  bottom: -9px;
+  inset-inline-end: -7px;
+  min-height: 0;
+  min-width: 26px;
+  padding: 1px 7px;
+  align-items: center;
+  background: var(--felt-edge);
+  color: var(--ink);
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.count-badges #stock .slot-progress,
+.count-badges #waste .slot-progress { color: inherit; }
+
+/* במחשב החפיסה יושבת לצד המקומות לקטגוריות. כשהמונה עובר לתג,
+   הקלפים שלה יורדים בגובה השורה שהתפנתה, כדי להישאר באותו קו */
+@media (min-width: 521px) {
+  .count-badges .zone-stock { padding-top: 33px; }
 }
 
 /* ---------- ערמות ---------- */

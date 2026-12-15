@@ -918,6 +918,7 @@
     text('btn-win-menu', T.toMenu);
     text('win-title', T.winTitle);
     paintSound();
+    paintBadges();
     fillRules(document.getElementById('game-rules'));
   }
 
@@ -967,6 +968,35 @@
     paintSound();
     if (soundOn) buzz();
   });
+
+  /* מוני החפיסה והגלויים: תג על פינת הקלף, או שורה מעליו.
+     בלי בחירה שמורה, ברירת המחדל היא תג בטלפון ושורה במחשב. */
+  var btnBadges = document.getElementById('btn-badges');
+  var phoneQuery = window.matchMedia('(max-width: 520px)');
+  var badgesPref = null;
+  try {
+    var savedBadges = localStorage.getItem('wordsol-badges');
+    if (savedBadges === 'on' || savedBadges === 'off') badgesPref = savedBadges === 'on';
+  } catch (e) { /* ברירת המחדל */ }
+
+  function badgesOn() { return badgesPref != null ? badgesPref : phoneQuery.matches; }
+
+  function paintBadges() {
+    var on = badgesOn();
+    elGame.classList.toggle('count-badges', on);
+    btnBadges.textContent = on ? T.badgesOn : T.badgesOff;
+    btnBadges.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  btnBadges.addEventListener('click', function () {
+    badgesPref = !badgesOn();
+    try { localStorage.setItem('wordsol-badges', badgesPref ? 'on' : 'off'); } catch (e) { /* לא נורא */ }
+    paintBadges();
+  });
+
+  /* כל עוד לא נבחר דבר, ברירת המחדל עוקבת אחרי רוחב המסך */
+  if (phoneQuery.addEventListener) phoneQuery.addEventListener('change', paintBadges);
+  else if (phoneQuery.addListener) phoneQuery.addListener(paintBadges);
 
   var pop = document.getElementById('more-pop');
   var btnMore = document.getElementById('btn-more');
