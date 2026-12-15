@@ -663,7 +663,7 @@
     for (var i = 0; i < spans.length; i++) {
       var el = spans[i];
       setFit(el, 1);
-      var room = el.classList.contains('slot-name') ? el.clientWidth : el.parentNode.clientWidth;
+      var room = el.clientWidth;
       /* גודל האות הבסיסי שונה בין סוגי קלפים, ולכן הוא חלק מהמפתח */
       var key = el.textContent + '|' + Math.round(room) + '|' + getComputedStyle(el).fontSize;
       var known = fitCache[key];
@@ -766,6 +766,8 @@
       var last = run[run.length - 1].getBoundingClientRect();
       var g = document.createElement('div');
       g.className = 'drag-ghost';
+      /* מחוץ לאזורי הלוח, ולכן רוחב הקלף נמסר לו במפורש */
+      g.style.setProperty('--cw', r.width + 'px');
       g.style.width = r.width + 'px';
       g.style.height = (last.bottom - r.top) + 'px';
       g.style.left = r.left + 'px';
@@ -918,7 +920,8 @@
     text('btn-win-menu', T.toMenu);
     text('win-title', T.winTitle);
     paintSound();
-    paintBadges();
+    badgesPref.paint();
+    sidewaysPref.paint();
     fillRules(document.getElementById('game-rules'));
   }
 
@@ -969,34 +972,50 @@
     if (soundOn) buzz();
   });
 
-  /* מוני החפיסה והגלויים: תג על פינת הקלף, או שורה מעליו.
-     בלי בחירה שמורה, ברירת המחדל היא תג בטלפון ושורה במחשב. */
-  var btnBadges = document.getElementById('btn-badges');
+  /* אפשרות תצוגה: כפתור שמדליק ומכבה מחלקה על אלמנט.
+     בלי בחירה שמורה, היא דולקת בטלפון וכבויה במחשב, ועוקבת אחרי רוחב המסך. */
   var phoneQuery = window.matchMedia('(max-width: 520px)');
-  var badgesPref = null;
-  try {
-    var savedBadges = localStorage.getItem('wordsol-badges');
-    if (savedBadges === 'on' || savedBadges === 'off') badgesPref = savedBadges === 'on';
-  } catch (e) { /* ברירת המחדל */ }
 
-  function badgesOn() { return badgesPref != null ? badgesPref : phoneQuery.matches; }
+  function displayPref(key, btnId, cls, target, onKey, offKey, changed) {
+    var btn = document.getElementById(btnId);
+    var pref = null;
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved === 'on' || saved === 'off') pref = saved === 'on';
+    } catch (e) { /* ברירת המחדל */ }
 
-  function paintBadges() {
-    var on = badgesOn();
-    elGame.classList.toggle('count-badges', on);
-    btnBadges.textContent = on ? T.badgesOn : T.badgesOff;
-    btnBadges.setAttribute('aria-pressed', on ? 'true' : 'false');
+    function on() { return pref != null ? pref : phoneQuery.matches; }
+
+    function paint() {
+      var was = target.classList.contains(cls);
+      target.classList.toggle(cls, on());
+      btn.textContent = on() ? T[onKey] : T[offKey];
+      btn.setAttribute('aria-pressed', on() ? 'true' : 'false');
+      if (changed && was !== on()) changed();
+    }
+
+    btn.addEventListener('click', function () {
+      pref = !on();
+      try { localStorage.setItem(key, pref ? 'on' : 'off'); } catch (e) { /* לא נורא */ }
+      paint();
+    });
+    if (phoneQuery.addEventListener) phoneQuery.addEventListener('change', paint);
+    else if (phoneQuery.addListener) phoneQuery.addListener(paint);
+    paint();
+    return { paint: paint };
   }
 
-  btnBadges.addEventListener('click', function () {
-    badgesPref = !badgesOn();
-    try { localStorage.setItem('wordsol-badges', badgesPref ? 'on' : 'off'); } catch (e) { /* לא נורא */ }
-    paintBadges();
-  });
+  /* מוני החפיסה והגלויים: תג על פינת הקלף, או שורה מעליו */
+  var badgesPref = displayPref('wordsol-badges', 'btn-badges', 'count-badges', elGame,
+    'badgesOn', 'badgesOff');
 
-  /* כל עוד לא נבחר דבר, ברירת המחדל עוקבת אחרי רוחב המסך */
-  if (phoneQuery.addEventListener) phoneQuery.addEventListener('change', paintBadges);
-  else if (phoneQuery.addListener) phoneQuery.addListener(paintBadges);
+  /* קלפים שוכבים לרוחב, עם מילים גדולות. המחלקה יושבת על שורש הדף,
+     כי הקלף הנגרר מוצמד לגוף הדף ולא ללוח. כשהמידות משתנות, הלוח נמדד מחדש. */
+  var sidewaysPref = displayPref('wordsol-sideways', 'btn-sideways', 'sideways',
+    document.documentElement, 'sidewaysOn', 'sidewaysOff', function () {
+      fitCache = {};
+      if (state && !elGame.hidden) render();
+    });
 
   var pop = document.getElementById('more-pop');
   var btnMore = document.getElementById('btn-more');

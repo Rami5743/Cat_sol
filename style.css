@@ -787,6 +787,106 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   margin-bottom: 18px;
 }
 
+/* ---------- אפשרות: קלפים שוכבים לרוחב, עם מילים גדולות ----------
+   המחלקה sideways יושבת על שורש הדף. לכל אזור רוחב קלף משלו:
+   ערמות הלוח רחבות, והחפיסה והמקומות לקטגוריות צרים מהן. */
+
+:root.sideways {
+  --tw: clamp(130px, 19vw, 200px);      /* ערמות הלוח */
+  --sw: clamp(80px, 12vw, 128px);       /* החפיסה והגלויים */
+  --fw: clamp(80px, 12vw, 128px);       /* המקומות לקטגוריות */
+  --fs-ratio: 0.15;
+}
+
+.sideways .zone-tableau { --cw: var(--tw); }
+.sideways #stock, .sideways #waste { --cw: var(--sw); }
+.sideways #foundations { --cw: var(--fw); }
+
+/* המידות הנגזרות מרוחב הקלף מוגדרות מחדש בכל אזור,
+   כי משתנה שמפנה למשתנה אחר נפתר במקום שבו הוגדר */
+.sideways .zone-tableau, .sideways #stock, .sideways #waste,
+.sideways #foundations, .sideways .drag-ghost {
+  --ch: calc(var(--cw) * 0.64);         /* קלף שוכב */
+  --fan-down: calc(var(--ch) * 0.14);
+  --fan-up: calc(var(--ch) * 0.56);
+  --fs-card: calc(var(--cw) * var(--fs-ratio));
+  --fs-count: calc(var(--cw) * 0.085);
+}
+
+.sideways .board { max-width: 940px; }
+.sideways .tableau { gap: 14px 12px; }
+
+/* המילה במרכז הקלף. קלף שמונח עליו קלף אחר מראה רק את הפס העליון שלו,
+   ושם המילה ממורכזת בתוך הפס הגלוי */
+.sideways .card-head {
+  inset: calc(var(--ch) * 0.06) calc(var(--cw) * 0.05);
+  align-items: center;
+  justify-content: center;
+}
+
+.sideways .card:not(:last-child) .card-head {
+  bottom: auto;
+  height: calc(var(--fan-up) - var(--ch) * 0.06);
+}
+
+/* בקלף קטגוריה הפס הזהוב תופס חלק מהפס הגלוי */
+.sideways .card--cat:not(:last-child) .card-head {
+  height: calc(var(--fan-up) - var(--ch) * 0.12);
+}
+
+.sideways .card-text {
+  font-size: calc(var(--fs-card) * var(--fit, 1));
+  line-height: 1.15;
+  text-align: center;
+  max-width: 100%;
+}
+
+/* בפס הגלוי של קלף מכוסה האות מעט קטנה, כדי ששתי שורות ייכנסו בו */
+.sideways .card:not(:last-child) .card-text {
+  font-size: calc(var(--fs-card) * 0.8 * var(--fit, 1));
+}
+
+/* בקלף קטגוריה המונה בפינה, והשם ממורכז עם מרווח שווה משני צדיו */
+.sideways .card--cat .card-count {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+}
+
+.sideways .card--cat .card-text {
+  line-height: 1.12;
+  max-width: calc(100% - 5.2 * var(--fs-count));
+}
+
+/* בקלף העליון המונה יורד לפינה התחתונה, והשם מקבל את כל הרוחב */
+.sideways .card--cat:last-child .card-count {
+  top: auto;
+  bottom: 0;
+  inset-inline-end: auto;
+  inset-inline-start: 0;
+}
+
+.sideways .card--cat:last-child .card-text { max-width: 100%; }
+
+/* בטלפון: ערמות הלוח בשתי שורות של שני טורים רחבים */
+@media (max-width: 640px) {
+  :root.sideways {
+    /* שני טורים: רוחב המסך פחות שולי הלוח ורווח אחד */
+    --tw: min(220px, calc((100vw - 44px) / 2));
+    /* החפיסה והגלויים בשורה משלהם, ומתחתם ארבעה מקומות צרים */
+    --sw: min(170px, calc((100vw - 92px) / 2));
+    /* ארבעה מקומות: שולי הלוח ושלושה רווחים */
+    --fw: calc((100vw - 60px) / 4);
+  }
+
+  /* פסי הקלפים ההפוכים צרים יותר, כדי שהלוח יתקצר */
+  .sideways .zone-tableau { --fan-down: calc(var(--ch) * 0.1); }
+
+  /* המקומות לקטגוריות צרים, ולכן האות בהם יחסית גדולה יותר */
+  .sideways #foundations { --fs-ratio: 0.17; }
+  .sideways #foundations .ghost { font-size: 11px; padding: 2px; }
+}
+
 /* ---------- טלפון: ארבעה טורים, אות גדולה יותר, ומרווחים צרים ---------- */
 
 @media (max-width: 520px) {
